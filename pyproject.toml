@@ -64,6 +64,9 @@ dependencies = [
   # (which is a silent killer on Windows — see CONTRIBUTING.md) and
   # `os.killpg` (which doesn't exist on Windows).
   "psutil==7.2.2",
+  # File-based rate-limit lock — cross-process token-bucket protection for
+  # rate_control.py and nous_rate_guard.py (filelock.FileLock).
+  "filelock==3.24.3",
 ]
 
 [project.optional-dependencies]

@@ -680,6 +680,45 @@ class TestAuxiliaryClientWrapping:
             assert client is None
 
 
+class TestConversationLoopRetryConfig:
+    """Tests for _get_rate_limit_retry_config reading from config.yaml."""
+
+    def test_reads_base_delay_and_max_delay_from_config(self):
+        """_get_rate_limit_retry_config should read base_delay and max_delay from config."""
+        from agent.conversation_loop import _get_rate_limit_retry_config
+
+        with patch("hermes_cli.config.load_config_readonly") as mock_load:
+            mock_load.return_value = {
+                "rate_limit": {
+                    "base_delay": 120.0,
+                    "max_delay": 360.0,
+                }
+            }
+            # Reset cache to force re-read
+            import agent.conversation_loop as _cl
+            _cl._rate_limit_retry_config = None
+            _cl._rate_limit_retry_config_mtime = None
+
+            cfg = _get_rate_limit_retry_config()
+            assert cfg["base_delay"] == 120.0
+            assert cfg["max_delay"] == 360.0
+
+    def test_fallback_to_defaults_when_config_missing(self):
+        """_get_rate_limit_retry_config should fall back to 60.0/120.0 when keys missing."""
+        from agent.conversation_loop import _get_rate_limit_retry_config
+
+        with patch("hermes_cli.config.load_config_readonly") as mock_load:
+            mock_load.return_value = {"rate_limit": {}}
+            # Reset cache to force re-read
+            import agent.conversation_loop as _cl
+            _cl._rate_limit_retry_config = None
+            _cl._rate_limit_retry_config_mtime = None
+
+            cfg = _get_rate_limit_retry_config()
+            assert cfg["base_delay"] == 60.0
+            assert cfg["max_delay"] == 120.0
+
+
 class TestConversationLoopRetryCap:
     """Tests for T5: conversation-loop retry cap raised to 600."""
 
