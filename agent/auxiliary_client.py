@@ -100,6 +100,7 @@ class _OpenAIProxy:
 OpenAI = _OpenAIProxy()  # module-level name, resolves lazily on call/isinstance
 
 from agent.credential_pool import load_pool
+from agent.rate_control import gate_api_call
 from hermes_cli.config import get_hermes_home
 from hermes_constants import OPENROUTER_BASE_URL
 from utils import base_url_host_matches, base_url_hostname, model_forces_max_completion_tokens, normalize_proxy_env_vars
@@ -4758,6 +4759,8 @@ def _get_cached_client(
         task=task,
     )
     if client is not None:
+        # Wrap with rate-controlled client before caching.
+        client = gate_api_call(client)
         # For async clients, remember which loop they were created on so we
         # can detect stale entries later.
         bound_loop = current_loop
