@@ -66,6 +66,7 @@ describe('statusBarSegments', () => {
       bar: true,
       duration: true,
       compressions: true,
+      calls: true,
       voice: true,
       bg: true,
       cost: true
@@ -81,12 +82,20 @@ describe('statusBarSegments', () => {
     expect(s.cost).toBe(false)
   })
 
+  it('reveals calls between compressions and voice at 82 columns', () => {
+    expect(statusBarSegments(81).calls).toBe(false)
+    expect(statusBarSegments(82).calls).toBe(true)
+    expect(statusBarSegments(83).calls).toBe(true)
+    expect(statusBarSegments(84).voice).toBe(true)
+  })
+
   it('sheds tail segments in priority order as the terminal narrows', () => {
     // cost is the first to go, the context bar the last of the tail.
     const order: (keyof ReturnType<typeof statusBarSegments>)[] = [
       'bar',
       'duration',
       'compressions',
+      'calls',
       'voice',
       'bg',
       'cost'

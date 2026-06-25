@@ -4369,6 +4369,9 @@ class HermesCLI(CLIAgentSetupMixin, CLICommandsMixin):
                 compressions = snapshot.get("compressions", 0)
                 if compressions:
                     parts.append(f"🗜️ {compressions}")
+                calls = snapshot.get("session_api_calls", 0)
+                if calls:
+                    parts.append(f"req {calls}")
                 bg_count = snapshot.get("active_background_tasks", 0)
                 if bg_count:
                     parts.append(f"▶ {bg_count}")
@@ -4391,6 +4394,9 @@ class HermesCLI(CLIAgentSetupMixin, CLICommandsMixin):
             parts = [f"⚕ {snapshot['model_short']}", context_label, percent_label]
             if compressions:
                 parts.append(f"🗜️ {compressions}")
+            calls = snapshot.get("session_api_calls", 0)
+            if calls:
+                parts.append(f"req {calls}")
             bg_count = snapshot.get("active_background_tasks", 0)
             if bg_count:
                 parts.append(f"▶ {bg_count}")
@@ -4440,6 +4446,7 @@ class HermesCLI(CLIAgentSetupMixin, CLICommandsMixin):
                 percent_label = f"{percent}%" if percent is not None else "--"
                 if width < 76:
                     compressions = snapshot.get("compressions", 0)
+                    calls = snapshot.get("session_api_calls", 0)
                     bg_count = snapshot.get("active_background_tasks", 0)
                     bg_proc_count = snapshot.get("active_background_processes", 0)
                     frags = [
@@ -4451,6 +4458,9 @@ class HermesCLI(CLIAgentSetupMixin, CLICommandsMixin):
                     if compressions:
                         frags.append(("class:status-bar-dim", " · "))
                         frags.append((self._compression_count_style(compressions), f"🗜️ {compressions}"))
+                    if calls:
+                        frags.append(("class:status-bar-dim", " · "))
+                        frags.append(("class:status-bar-dim", f"req {calls}"))
                     if bg_count:
                         frags.append(("class:status-bar-dim", " · "))
                         frags.append(("class:status-bar-strong", f"▶ {bg_count}"))
@@ -4475,6 +4485,7 @@ class HermesCLI(CLIAgentSetupMixin, CLICommandsMixin):
 
                     bar_style = self._status_bar_context_style(percent)
                     compressions = snapshot.get("compressions", 0)
+                    calls = snapshot.get("session_api_calls", 0)
                     bg_count = snapshot.get("active_background_tasks", 0)
                     bg_proc_count = snapshot.get("active_background_processes", 0)
                     frags = [
@@ -4490,6 +4501,9 @@ class HermesCLI(CLIAgentSetupMixin, CLICommandsMixin):
                     if compressions:
                         frags.append(("class:status-bar-dim", " │ "))
                         frags.append((self._compression_count_style(compressions), f"🗜️ {compressions}"))
+                    if calls:
+                        frags.append(("class:status-bar-dim", " │ "))
+                        frags.append(("class:status-bar-dim", f"req {calls}"))
                     if bg_count:
                         frags.append(("class:status-bar-dim", " │ "))
                         frags.append(("class:status-bar-strong", f"▶ {bg_count}"))

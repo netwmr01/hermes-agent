@@ -79,6 +79,7 @@ class TestCLIStatusBar:
         assert "claude-sonnet-4-20250514" in text
         assert "12.4K/200K" in text
         assert "6%" in text
+        assert "req 7" in text
         assert "$0.06" not in text  # cost hidden by default
         assert "15m" in text
 
@@ -104,6 +105,7 @@ class TestCLIStatusBar:
         text = cli_obj._build_status_bar_text(width=120)
         assert "-1" not in text
         assert "0/200K" in text
+        assert "req 7" in text
 
     def test_input_height_counts_prompt_only_on_first_wrapped_row(self):
         # Regression for prompt_toolkit classic CLI resize glitches: the prompt
@@ -136,6 +138,7 @@ class TestCLIStatusBar:
         )
 
         text = cli_obj._build_status_bar_text(width=120)
+        assert "req 7" in text
         assert "$" not in text  # cost is never shown in status bar
 
     def test_build_status_bar_text_collapses_for_narrow_terminal(self):
@@ -152,6 +155,7 @@ class TestCLIStatusBar:
         text = cli_obj._build_status_bar_text(width=60)
 
         assert "⚕" in text
+        assert "req 7" in text
         assert "$0.06" not in text  # cost hidden by default
         assert "15m" in text
         assert "200K" not in text
@@ -179,6 +183,7 @@ class TestCLIStatusBar:
         text = cli_obj._build_status_bar_text(width=120)
 
         assert "🗜️ 3" in text
+        assert "req 7" in text
 
     def test_compression_count_hidden_when_zero(self):
         cli_obj = _attach_agent(
@@ -195,6 +200,7 @@ class TestCLIStatusBar:
         text = cli_obj._build_status_bar_text(width=120)
 
         assert "🗜️" not in text
+        assert "req 7" in text
 
     def test_compression_count_shown_in_medium_status_bar(self):
         cli_obj = _attach_agent(
@@ -211,6 +217,7 @@ class TestCLIStatusBar:
         text = cli_obj._build_status_bar_text(width=60)
 
         assert "🗜️ 2" in text
+        assert "req 7" in text
 
     def test_compression_count_hidden_in_narrow_status_bar(self):
         cli_obj = _attach_agent(
@@ -227,6 +234,7 @@ class TestCLIStatusBar:
         text = cli_obj._build_status_bar_text(width=50)
 
         assert "🗜️" not in text
+        assert "req" not in text
 
     def test_compression_count_style_thresholds(self):
         cli_obj = _make_cli()
@@ -251,12 +259,18 @@ class TestCLIStatusBar:
         )
         cli_obj._status_bar_visible = True
 
-        frags = cli_obj._get_status_bar_fragments()
+        mock_app = MagicMock()
+        mock_app.output.get_size.return_value = MagicMock(columns=200)
+
+        with patch("prompt_toolkit.application.get_app", return_value=mock_app):
+            frags = cli_obj._get_status_bar_fragments()
         frag_texts = [text for _, text in frags]
 
         assert "🗜️ 7" in frag_texts
+        assert "req 7" in frag_texts
         frag_styles = {text: style for style, text in frags}
         assert frag_styles["🗜️ 7"] == "class:status-bar-warn"
+        assert frag_styles["req 7"] == "class:status-bar-dim"
 
     def test_compression_count_absent_from_fragments_when_zero(self):
         cli_obj = _attach_agent(
@@ -275,6 +289,39 @@ class TestCLIStatusBar:
         frag_texts = [text for _, text in frags]
 
         assert not any("🗜️" in t for t in frag_texts)
+        assert "req 7" in frag_texts
+
+    def test_api_calls_hidden_in_status_bar_when_zero(self):
+        cli_obj = _attach_agent(
+            _make_cli(),
+            prompt_tokens=10_230,
+            completion_tokens=2_220,
+            total_tokens=12_450,
+            api_calls=0,
+            context_tokens=12_450,
+            context_length=200_000,
+        )
+
+        text = cli_obj._build_status_bar_text(width=120)
+
+        assert "req" not in text
+
+    def test_api_calls_hidden_in_fragments_when_zero(self):
+        cli_obj = _attach_agent(
+            _make_cli(),
+            prompt_tokens=10_230,
+            completion_tokens=2_220,
+            total_tokens=12_450,
+            api_calls=0,
+            context_tokens=12_450,
+            context_length=200_000,
+        )
+        cli_obj._status_bar_visible = True
+
+        frags = cli_obj._get_status_bar_fragments()
+        frag_texts = [text for _, text in frags]
+
+        assert not any("req" in t for t in frag_texts)
 
     def test_minimal_tui_chrome_threshold(self):
         cli_obj = _make_cli()

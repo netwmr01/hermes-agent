@@ -246,6 +246,7 @@ export function statusRuleWidths(cols: number, cwdLabel: string, minLeftContent 
 export interface StatusBarSegments {
   bar: boolean
   bg: boolean
+  calls: boolean
   compactCtx: boolean
   compressions: boolean
   cost: boolean
@@ -261,6 +262,7 @@ export function statusBarSegments(cols: number): StatusBarSegments {
     bar: w >= 72,
     duration: w >= 76,
     compressions: w >= 80,
+    calls: w >= 82,
     voice: w >= 84,
     bg: w >= 88,
     cost: w >= 96
@@ -475,9 +477,9 @@ export function StatusRule({
 
   // Whole-segment progressive disclosure for the tail: a segment renders only
   // if it fits in the space left after the pinned essentials, evaluated in
-  // descending priority order — bar, duration, compressions, voice, session
-  // count, bg, cost. Lower-priority segments drop first and nothing truncates
-  // mid-segment, so status/model/context are never crushed.
+  // descending priority order — bar, duration, compressions, calls, voice,
+  // session count, bg, cost. Lower-priority segments drop first and nothing
+  // truncates mid-segment, so status/model/context are never crushed.
   const SEP = stringWidth(' │ ')
   let tailBudget = Math.max(0, leftWidth - essentialWidth)
   const fits = (w: number) => {
@@ -492,6 +494,7 @@ export function StatusRule({
 
   const sessionCountText = liveSessionCount > 0 ? statusSessionCountLabel(liveSessionCount) : ''
   const compressions = typeof usage.compressions === 'number' ? usage.compressions : 0
+  const calls = typeof usage.calls === 'number' ? usage.calls : 0
   const costText = typeof usage.cost_usd === 'number' ? `$${usage.cost_usd.toFixed(4)}` : ''
   // Dev-only readout (HERMES_DEV_CREDITS). The server omits the key entirely unless the
   // flag is on, so this segment self-hides for normal users. micros→cents is allowed money
@@ -509,6 +512,7 @@ export function StatusRule({
   // turn completes. Shares the duration breakpoint and width reservation.
   const showIdle = segs.duration && !busy && lastTurnEndedAt != null && fits(SEP + stringWidth('✓ ') + MAX_DURATION_WIDTH)
   const showCompressions = segs.compressions && compressions > 0 && fits(SEP + stringWidth(`cmp ${compressions}`))
+  const showCalls = segs.calls && calls > 0 && fits(SEP + stringWidth(`req ${calls}`))
   const showVoice = segs.voice && !!voiceLabel && fits(SEP + stringWidth(voiceLabel))
   const showSessionCount = !!sessionCountText && fits(SEP + stringWidth(sessionCountText))
   const showBg = segs.bg && bgCount > 0 && fits(SEP + stringWidth(`${bgCount} bg`))
@@ -599,6 +603,12 @@ export function StatusRule({
             <Text color={compressions >= 10 ? t.color.error : compressions >= 5 ? t.color.warn : t.color.muted}>
               cmp {compressions}
             </Text>
+          </Text>
+        ) : null}
+        {showCalls ? (
+          <Text color={t.color.muted} wrap="truncate-end">
+            {' │ '}
+            <Text color={t.color.muted}>req {calls}</Text>
           </Text>
         ) : null}
         {showVoice ? (
