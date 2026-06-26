@@ -4370,8 +4370,7 @@ class HermesCLI(CLIAgentSetupMixin, CLICommandsMixin):
                 if compressions:
                     parts.append(f"🗜️ {compressions}")
                 calls = snapshot.get("session_api_calls", 0)
-                if calls:
-                    parts.append(f"req {calls}")
+                parts.append(f"req {calls}")
                 bg_count = snapshot.get("active_background_tasks", 0)
                 if bg_count:
                     parts.append(f"▶ {bg_count}")
@@ -4395,8 +4394,7 @@ class HermesCLI(CLIAgentSetupMixin, CLICommandsMixin):
             if compressions:
                 parts.append(f"🗜️ {compressions}")
             calls = snapshot.get("session_api_calls", 0)
-            if calls:
-                parts.append(f"req {calls}")
+            parts.append(f"req {calls}")
             bg_count = snapshot.get("active_background_tasks", 0)
             if bg_count:
                 parts.append(f"▶ {bg_count}")
@@ -4458,9 +4456,8 @@ class HermesCLI(CLIAgentSetupMixin, CLICommandsMixin):
                     if compressions:
                         frags.append(("class:status-bar-dim", " · "))
                         frags.append((self._compression_count_style(compressions), f"🗜️ {compressions}"))
-                    if calls:
-                        frags.append(("class:status-bar-dim", " · "))
-                        frags.append(("class:status-bar-dim", f"req {calls}"))
+                    frags.append(("class:status-bar-dim", " · "))
+                    frags.append(("class:status-bar-dim", f"req {calls}"))
                     if bg_count:
                         frags.append(("class:status-bar-dim", " · "))
                         frags.append(("class:status-bar-strong", f"▶ {bg_count}"))
@@ -4501,9 +4498,8 @@ class HermesCLI(CLIAgentSetupMixin, CLICommandsMixin):
                     if compressions:
                         frags.append(("class:status-bar-dim", " │ "))
                         frags.append((self._compression_count_style(compressions), f"🗜️ {compressions}"))
-                    if calls:
-                        frags.append(("class:status-bar-dim", " │ "))
-                        frags.append(("class:status-bar-dim", f"req {calls}"))
+                    frags.append(("class:status-bar-dim", " │ "))
+                    frags.append(("class:status-bar-dim", f"req {calls}"))
                     if bg_count:
                         frags.append(("class:status-bar-dim", " │ "))
                         frags.append(("class:status-bar-strong", f"▶ {bg_count}"))

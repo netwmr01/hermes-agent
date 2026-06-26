@@ -512,7 +512,7 @@ export function StatusRule({
   // turn completes. Shares the duration breakpoint and width reservation.
   const showIdle = segs.duration && !busy && lastTurnEndedAt != null && fits(SEP + stringWidth('✓ ') + MAX_DURATION_WIDTH)
   const showCompressions = segs.compressions && compressions > 0 && fits(SEP + stringWidth(`cmp ${compressions}`))
-  const showCalls = segs.calls && calls > 0 && fits(SEP + stringWidth(`req ${calls}`))
+  const showCalls = segs.calls && fits(SEP + stringWidth(`req ${calls}`))
   const showVoice = segs.voice && !!voiceLabel && fits(SEP + stringWidth(voiceLabel))
   const showSessionCount = !!sessionCountText && fits(SEP + stringWidth(sessionCountText))
   const showBg = segs.bg && bgCount > 0 && fits(SEP + stringWidth(`${bgCount} bg`))

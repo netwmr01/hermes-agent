@@ -291,7 +291,7 @@ class TestCLIStatusBar:
         assert not any("🗜️" in t for t in frag_texts)
         assert "req 7" in frag_texts
 
-    def test_api_calls_hidden_in_status_bar_when_zero(self):
+    def test_api_calls_shown_in_status_bar_when_zero(self):
         cli_obj = _attach_agent(
             _make_cli(),
             prompt_tokens=10_230,
@@ -304,9 +304,9 @@ class TestCLIStatusBar:
 
         text = cli_obj._build_status_bar_text(width=120)
 
-        assert "req" not in text
+        assert "req 0" in text
 
-    def test_api_calls_hidden_in_fragments_when_zero(self):
+    def test_api_calls_shown_in_fragments_when_zero(self):
         cli_obj = _attach_agent(
             _make_cli(),
             prompt_tokens=10_230,
@@ -321,7 +321,7 @@ class TestCLIStatusBar:
         frags = cli_obj._get_status_bar_fragments()
         frag_texts = [text for _, text in frags]
 
-        assert not any("req" in t for t in frag_texts)
+        assert "req 0" in frag_texts
 
     def test_minimal_tui_chrome_threshold(self):
         cli_obj = _make_cli()
