@@ -70,6 +70,39 @@ logger = logging.getLogger(__name__)
 # to treat it as cancellation metadata rather than assistant prose.
 INTERRUPT_WAITING_FOR_MODEL_PREFIX = "Operation interrupted: waiting for model response ("
 
+# Cache for rate-limit retry config to avoid reloading config.yaml on every retry
+_rate_limit_retry_config: Optional[Dict[str, float]] = None
+_rate_limit_retry_config_mtime: Optional[float] = None
+
+
+def _get_rate_limit_retry_config() -> Dict[str, float]:
+    """Read rate_limit.base_delay and max_delay from config.yaml.
+
+    Returns a dict with ``base_delay`` and ``max_delay`` keys.
+    Falls back to 60.0 / 120.0 when the config keys are missing.
+    Cached on the config file's mtime to avoid repeated YAML parses.
+    """
+    global _rate_limit_retry_config, _rate_limit_retry_config_mtime
+    from hermes_cli.config import get_config_path, load_config_readonly
+
+    config_path = get_config_path()
+    try:
+        mtime = config_path.stat().st_mtime
+    except OSError:
+        mtime = None
+
+    if _rate_limit_retry_config is not None and _rate_limit_retry_config_mtime == mtime:
+        return _rate_limit_retry_config
+
+    config = load_config_readonly()
+    rl = config.get("rate_limit", {})
+    _rate_limit_retry_config = {
+        "base_delay": float(rl.get("base_delay", 60.0)),
+        "max_delay": float(rl.get("max_delay", 120.0)),
+    }
+    _rate_limit_retry_config_mtime = mtime
+    return _rate_limit_retry_config
+
 
 def _image_error_max_dimension(error: Exception) -> Optional[int]:
     """Extract a provider-reported image dimension ceiling, if present."""
@@ -1353,8 +1386,9 @@ def run_conversation(
                             "failed": True  # Mark as failure for filtering
                         }
                     
-                    # Backoff before retry — jittered exponential: 5s base, 120s cap
-                    wait_time = jittered_backoff(retry_count, base_delay=5.0, max_delay=120.0)
+                    # Backoff before retry — read base_delay/max_delay from config
+                    _rl_retry_cfg = _get_rate_limit_retry_config()
+                    wait_time = jittered_backoff(retry_count, base_delay=_rl_retry_cfg["base_delay"], max_delay=_rl_retry_cfg["max_delay"])
                     agent._buffer_vprint(f"⏳ Retrying in {wait_time:.1f}s ({_failure_hint})...")
                     logger.warning(f"Invalid API response (retry {retry_count}/{max_retries}): {', '.join(error_details)} | Provider: {provider_name}")
                     
@@ -3439,10 +3473,17 @@ def run_conversation(
                         _ra_raw = _resp_headers.get("retry-after") or _resp_headers.get("Retry-After")
                         if _ra_raw:
                             try:
-                                _retry_after = min(float(_ra_raw), 120)  # Cap at 2 minutes
+                                # Sanity cap at 10 minutes; RateControlledClient enforces
+                                # proactive waits, so this is a secondary safety net.
+                                _retry_after = min(float(_ra_raw), 600)
                             except (TypeError, ValueError):
                                 pass
-                wait_time = _retry_after if _retry_after else jittered_backoff(retry_count, base_delay=2.0, max_delay=60.0)
+                _rl_retry_cfg = _get_rate_limit_retry_config()
+                wait_time = _retry_after if _retry_after else jittered_backoff(
+                    retry_count,
+                    base_delay=_rl_retry_cfg["base_delay"],
+                    max_delay=_rl_retry_cfg["max_delay"],
+                )
                 if is_rate_limited:
                     agent._buffer_status(f"⏱️ Rate limited. Waiting {wait_time:.1f}s (attempt {retry_count + 1}/{max_retries})...")
                 else:
