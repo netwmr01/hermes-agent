@@ -67,6 +67,7 @@ describe('statusBarSegments', () => {
       bar: true,
       duration: true,
       compressions: true,
+      calls: true,
       voice: true,
       bg: true,
       subagents: true,
@@ -74,6 +75,13 @@ describe('statusBarSegments', () => {
       latency: true,
       tps: true
     } satisfies StatusBarSegments)
+  })
+
+  it('reveals calls between compressions and voice at 82 columns', () => {
+    expect(statusBarSegments(81).calls).toBe(false)
+    expect(statusBarSegments(82).calls).toBe(true)
+    expect(statusBarSegments(83).calls).toBe(true)
+    expect(statusBarSegments(84).voice).toBe(true)
   })
 
   it('sheds cache/latency/tps read-outs first as the terminal narrows', () => {
@@ -98,6 +106,7 @@ describe('statusBarSegments', () => {
       'bar',
       'duration',
       'compressions',
+      'calls',
       'voice',
       'bg',
       'subagents'

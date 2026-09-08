@@ -117,6 +117,7 @@ class TestCLIStatusBar:
         assert "claude-sonnet-4-20250514" in text
         assert "12.4K/200K" in text
         assert "6%" in text
+        assert "req 7" in text
         assert "$0.06" not in text  # cost hidden by default
         assert "15m" in text
 
@@ -150,6 +151,44 @@ class TestCLIStatusBar:
         text = cli_obj._build_status_bar_text(width=120)
 
         assert "🗜️ 3" in text
+        assert "req 7" in text
+
+    def test_api_calls_shown_in_status_bar_when_zero(self):
+        cli_obj = _attach_agent(
+            _make_cli(),
+            prompt_tokens=10_230,
+            completion_tokens=2_220,
+            total_tokens=12_450,
+            api_calls=0,
+            context_tokens=12_450,
+            context_length=200_000,
+        )
+
+        text = cli_obj._build_status_bar_text(width=120)
+
+        assert "req 0" in text
+        # The req segment is dropped on narrow terminals (<52), like the other counters.
+        assert "req" not in cli_obj._build_status_bar_text(width=50)
+
+    def test_api_calls_shown_in_fragments(self):
+        cli_obj = _attach_agent(
+            _make_cli(),
+            prompt_tokens=10_230,
+            completion_tokens=2_220,
+            total_tokens=12_450,
+            api_calls=7,
+            context_tokens=12_450,
+            context_length=200_000,
+        )
+        cli_obj._status_bar_visible = True
+
+        with patch.object(cli_obj, "_get_tui_terminal_width", return_value=120):
+            frags = cli_obj._get_status_bar_fragments()
+        frag_texts = [text for _, text in frags]
+        frag_styles = {text: style for style, text in frags}
+
+        assert "req 7" in frag_texts
+        assert frag_styles["req 7"] == "class:status-bar-dim"
 
 
 

@@ -36,6 +36,18 @@ DEFAULT_CONFIG = {
     "runtime": {"nofile_soft_limit": 4096},
     # Global active chat session cap across CLI, TUI/dashboard, and messaging. None/0 = unbounded.
     "max_concurrent_sessions": None,
+    # Token-bucket rate limiting for API calls.  The bucket is shared across
+    # CLI, gateway, cron, and auxiliary sessions via a file-backed lock so
+    # concurrent processes do not blast through provider RPM/RPH caps.
+    # base_delay/max_delay also drive the retry backoff when a 429 still occurs.
+    "rate_limit": {
+        "enabled": True,
+        "bucket_cap": 30,
+        "rpm": 30,
+        "base_delay": 60.0,
+        "max_delay": 120.0,
+        "max_token_wait_seconds": 60,
+    },
     # Soft LRU cap on in-memory TUI/desktop/dashboard sessions. Above it the gateway evicts the
     # least-recently-active DETACHED sessions (no live client); reopening re-resumes from disk.
     # 0/null disables.

@@ -983,6 +983,10 @@ def compute_error_backoff(
     # ``adaptive_rate_limit_backoff`` (incl. the run_agent conftest fast-backoff fixture) intercept.
     from agent.retry_utils import adaptive_rate_limit_backoff, jittered_backoff, parse_retry_after_seconds
 
+    # Rate-limit driven backoff reads base_delay/max_delay from config.yaml.
+    from agent.conversation_loop import _get_rate_limit_retry_config
+    _rl_retry_cfg = _get_rate_limit_retry_config()
+
     # Respect Retry-After on every retryable provider error, not just 429s. Retryable
     # 5xx responses (e.g. Cloudflare 520/524) also carry the header or a structured
     # ``retry_after`` problem-detail body field; ignoring either turns an origin
@@ -1008,7 +1012,7 @@ def compute_error_backoff(
             # past, which the parser clamps to 0.0) carries no usable wait —
             # treat it as absent so we never hot-loop the provider.
             _retry_after = None
-    wait_time = _retry_after if _retry_after is not None else jittered_backoff(retry_count, base_delay=2.0, max_delay=60.0)
+    wait_time = _retry_after if _retry_after is not None else jittered_backoff(retry_count, base_delay=_rl_retry_cfg["base_delay"], max_delay=_rl_retry_cfg["max_delay"])
     _backoff_policy = None
     _adaptive = is_rate_limited or is_zai_coding_overload
     if _adaptive and _retry_after is None:

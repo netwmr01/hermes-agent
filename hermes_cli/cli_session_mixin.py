@@ -1163,8 +1163,11 @@ class CLISessionMixin:
         _cprint(f"\n{_DIM}{icon} {label}: {detail} → {outcome}{_RST}")
 
     def _clear_terminal_on_exit(self):
-        """Clear screen + scrollback (``ESC[3J ESC[2J ESC[H``) so nothing is stranded above
-        the exit summary. Only safe after ``app.run()`` returned and prompt_toolkit restored
+        """Clear the visible screen so the exit summary prints at a clean
+        top-left position.  Preserves the terminal scrollback buffer so the
+        previous session's transcript remains scrollable after /quit.
+
+        Only safe after ``app.run()`` returned and prompt_toolkit restored
         terminal modes. Skips when stdout isn't a console; falls back to ``clear``/``cls``."""
         try:
             stream = sys.stdout
@@ -1173,7 +1176,7 @@ class CLISessionMixin:
         except Exception:
             return
         try:
-            stream.write("\033[3J\033[2J\033[H")
+            stream.write("\033[2J\033[H")
             stream.flush()
         except Exception:
             try:
@@ -1262,19 +1265,20 @@ class CLISessionMixin:
 
     def _print_exit_summary(self, clear_screen: bool = True):
         """Print session resume info on exit. ``clear_screen`` (interactive TUI teardown)
-        wipes screen + scrollback first; single-query mode passes False to keep the answer.
+        clears the visible screen first; single-query mode passes False to keep the answer.
 
-        Args: clear_screen: When True (default), clear the terminal screen and scrollback before printing
-        the summary. See #38252, #53009.
+        Args: clear_screen: When True (default), clear the visible terminal screen (scrollback
+        is preserved) before printing the summary. See #38252, #53009.
         """
         from cli import datetime
         if clear_screen:
-            # Clear the screen + scrollback before printing the summary so the live bottom chrome (status
-            # bar, input box, separator rules) and the rest of the session transcript don't get stranded
-            # above the exit summary (#38252). By this point app.run() has returned and prompt_toolkit has
-            # restored terminal modes, so writing raw escapes to stdout is safe. ESC[3J clears scrollback,
-            # ESC[2J clears the visible screen, ESC[H homes the cursor — so the summary prints at a clean
-            # top-left. Falls back to the platform clear command if stdout isn't a TTY-capable stream.
+            # Clear the visible screen before printing the summary so the live bottom chrome (status
+            # bar, input box, separator rules) doesn't get stranded above the exit summary (#38252).
+            # By this point app.run() has returned and prompt_toolkit has restored terminal modes,
+            # so writing raw escapes to stdout is safe. ESC[2J clears the visible screen, ESC[H
+            # homes the cursor — so the summary prints at a clean top-left. We do NOT send ESC[3J
+            # (erase scrollback): the user relies on scrollback to review past sessions.
+            # Falls back to the platform clear command if stdout isn't a TTY-capable stream.
             # Honors NO_COLOR/dumb terminals by skipping silently when there's no real console.
             self._clear_terminal_on_exit()
         print()

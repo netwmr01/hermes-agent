@@ -1749,3 +1749,19 @@ def _moa_caches_isolated():
     yield
     moa._preset_cache.clear()
     moa._runtime_cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limit_bucket():
+    """Reset the global rate-limit bucket singleton before each test."""
+    try:
+        from agent.rate_control import reset_global_bucket
+        reset_global_bucket()
+    except Exception:
+        pass
+    yield
+    try:
+        from agent.rate_control import reset_global_bucket
+        reset_global_bucket()
+    except Exception:
+        pass

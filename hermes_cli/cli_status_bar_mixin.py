@@ -955,9 +955,9 @@ class CLIStatusBarMixin:
         ``CLI_CONFIG``; no per-render YAML parse). ``None`` = not customized, show everything.
 
         Fields: model, context_detail, context_pct, cache_hit, latency, tps, compressions,
-        bg_tasks, bg_processes, bg_subagents, goal, duration, prompt_elapsed, idle_since,
-        focus, yolo, stash, battery, title, total_tokens (opt-in only). Order is fixed; the
-        config controls visibility only.
+        api_calls, bg_tasks, bg_processes, bg_subagents, goal, duration, prompt_elapsed,
+        idle_since, focus, yolo, stash, battery, title, total_tokens (opt-in only).
+        Order is fixed; the config controls visibility only.
         """
         from cli import CLI_CONFIG
         if hasattr(self, "_status_bar_field_set_cache"):
@@ -1038,6 +1038,8 @@ class CLIStatusBarMixin:
                     if label:
                         add(name, _DIM, f"{glyph} {label}")
             add_count("compressions", "compressions", "🗜️", self._compression_count_style)
+            calls = snapshot.get("session_api_calls", 0)
+            add("api_calls", _DIM, f"req {calls}")
             add_count("bg_tasks", "active_background_tasks", "▶")
             add_count("bg_processes", "active_background_processes", "⚙")
             add_count("bg_subagents", "active_background_subagents", "⛓")

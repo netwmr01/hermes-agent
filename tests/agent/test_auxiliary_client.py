@@ -1358,7 +1358,7 @@ class TestAuxiliaryPoolAwareness:
                     base_url="https://api.gmi-serving.com/v1",
                     api_key="gmi-key",
                 )
-                assert client is fake_client
+                assert client._client is fake_client
                 assert model == "google/gemini-3.1-flash-lite-preview"
 
                 client, model = aux._get_cached_client(
@@ -1370,7 +1370,7 @@ class TestAuxiliaryPoolAwareness:
             finally:
                 aux.shutdown_cached_clients()
 
-        assert client is fake_client
+        assert client._client is fake_client
         assert model == "openai/gpt-5.4-mini"
         # A DIFFERENT model resolves its own client (model participates in the
         # cache key). This isolation is what stops two concurrent advisors on

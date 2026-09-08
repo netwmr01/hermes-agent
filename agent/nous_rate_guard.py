@@ -14,6 +14,7 @@ import logging
 import os
 import time
 from typing import Any, Mapping, Optional
+from filelock import FileLock
 from utils import atomic_write_text
 from agent.rate_limit_tracker import (
     _BUCKET_TAGS, _fmt_seconds, _safe_float, _safe_int, has_rate_limit_headers, lower_headers,
@@ -71,7 +72,9 @@ def record_nous_rate_limit(
 
     state = {"reset_at": reset_at, "recorded_at": now, "reset_seconds": reset_at - now}
     try:
-        atomic_write_text(_state_path(), json.dumps(state))
+        lock = FileLock(_state_path() + ".lock")
+        with lock:
+            atomic_write_text(_state_path(), json.dumps(state))
         logger.info("Nous rate limit recorded: resets in %.0fs (at %.0f)", reset_at - now, reset_at)
     except Exception as exc:
         logger.debug("Failed to write Nous rate limit state: %s", exc)
@@ -81,22 +84,27 @@ def nous_rate_limit_remaining() -> Optional[float]:
     """Seconds remaining until reset, or None if not rate-limited (expired state is removed)."""
     path = _state_path()
     try:
-        with open(path, encoding="utf-8") as f:
-            state = json.load(f)
-        remaining = state.get("reset_at", 0) - time.time()
-        if remaining > 0:
-            return remaining
-        with contextlib.suppress(OSError):
-            os.unlink(path)
-        return None
+        lock = FileLock(path + ".lock")
+        with lock:
+            with open(path, encoding="utf-8") as f:
+                state = json.load(f)
+            remaining = state.get("reset_at", 0) - time.time()
+            if remaining > 0:
+                return remaining
+            with contextlib.suppress(OSError):
+                os.unlink(path)
+            return None
     except (FileNotFoundError, json.JSONDecodeError, KeyError, TypeError):
         return None
 
 
 def clear_nous_rate_limit() -> None:
     """Clear the rate limit state (e.g., after a successful Nous request)."""
+    path = _state_path()
     try:
-        os.unlink(_state_path())
+        lock = FileLock(path + ".lock")
+        with lock:
+            os.unlink(path)
     except FileNotFoundError:
         pass
     except OSError as exc:

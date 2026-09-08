@@ -176,7 +176,14 @@ session-scoped. Assert the GUI session gets the tool **with the env var absent**
 source .venv/bin/activate   # or: source venv/bin/activate
 ```
 `scripts/run_tests.sh` probes `.venv`, then `venv`, then `$HOME/.hermes/hermes-agent/venv`
-(worktrees sharing the main checkout's venv).
+(worktrees sharing the main checkout's venv). **This install uses ONE canonical env: `.venv`**
+(`uv sync --locked --extra all --extra dev --extra anthropic --extra mistral --extra fal
+--extra modal --extra daytona --extra hindsight --extra parallel-web`); the legacy bare `venv/`
+was removed Sep 2026 and `~/.local/bin/hermes` symlinks to `.venv/bin/hermes`. Never let two
+envs coexist here — a `.venv` missing the extras above fails provider/credential tests under
+`run_tests.sh` while the launcher env stays green (Sep-2026 incident). The detached-dashboard
+spawner (`hermes_cli/web_server_gateway.py::_dashboard_spawn_executable`) prefers
+`.venv/bin/python` over `venv/bin/python` for the same reason.
 
 ## Project Structure
 

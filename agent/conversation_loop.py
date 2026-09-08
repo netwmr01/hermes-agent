@@ -72,6 +72,40 @@ RUN_BUDGET_WRAPUP_NOTICE = (
 )
 
 
+# Cache for rate-limit retry config to avoid reloading config.yaml on every retry
+_rate_limit_retry_config: Optional[Dict[str, float]] = None
+_rate_limit_retry_config_mtime: Optional[float] = None
+
+
+def _get_rate_limit_retry_config() -> Dict[str, float]:
+    """Read rate_limit.base_delay and max_delay from config.yaml.
+
+    Returns a dict with ``base_delay`` and ``max_delay`` keys.
+    Falls back to 60.0 / 120.0 when the config keys are missing.
+    Cached on the config file's mtime to avoid repeated YAML parses.
+    """
+    global _rate_limit_retry_config, _rate_limit_retry_config_mtime
+    from hermes_cli.config import get_config_path, load_config_readonly
+
+    config_path = get_config_path()
+    try:
+        mtime = config_path.stat().st_mtime
+    except OSError:
+        mtime = None
+
+    if _rate_limit_retry_config is not None and _rate_limit_retry_config_mtime == mtime:
+        return _rate_limit_retry_config
+
+    config = load_config_readonly()
+    rl = config.get("rate_limit", {})
+    _rate_limit_retry_config = {
+        "base_delay": float(rl.get("base_delay", 60.0)),
+        "max_delay": float(rl.get("max_delay", 120.0)),
+    }
+    _rate_limit_retry_config_mtime = mtime
+    return _rate_limit_retry_config
+
+
 def _midturn_request_pressure_tokens(
     agent: Any, api_messages: List[Dict[str, Any]], effective_system: str, approx_tokens: int
 ) -> int:

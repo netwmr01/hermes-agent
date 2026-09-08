@@ -38,6 +38,7 @@ from agent.model_metadata import is_local_endpoint
 from agent.message_content import flatten_message_text
 from agent.message_metadata import append_message, stamp_message_timestamp
 from agent.message_sanitization import (_sanitize_surrogates, _repair_tool_call_arguments)
+from agent.rate_control import RateControlledClient, get_global_bucket
 from agent.reasoning_summaries import separate_glued_reasoning_blocks
 from agent.stream_single_writer import claim_stream_writer, stream_writer_is_current
 from tools.terminal_tool_lifecycle import is_persistent_env
@@ -703,7 +704,13 @@ def _dispatch_nonstreaming_api_request(agent, api_kwargs: dict, *, make_client):
         if not callable(getattr(_completions, "prepare", None)):
             api_kwargs.pop("_moa_prepared_request", None)
         return agent.client.chat.completions.create(**api_kwargs)
-    return make_client("chat_completion_request").chat.completions.create(**api_kwargs)
+    # make_client returns the RAW per-request client, registered with the caller's
+    # abort/close machinery; the RateControlledClient wrap stays here at the single
+    # OpenAI-wire call site so the wrapper never enters that machinery (interrupt
+    # aborts and socket closes must reach the socket-owning client).
+    _raw_client = make_client("chat_completion_request")
+    _wrapped_client = RateControlledClient(_raw_client, bucket=get_global_bucket())
+    return _wrapped_client.chat.completions.create(**api_kwargs)
 
 
 def should_use_direct_api_call(agent) -> bool:
@@ -882,7 +889,10 @@ class _InlineRequest:
 
     def make_client(self, reason: str, kind: str = "openai"):
         # Only OpenAI-wire requests reach direct_api_call; ``kind`` exists
-        # for signature parity with the dispatch helper.
+        # for signature parity with the dispatch helper. Return the RAW client:
+        # the dispatch layer wraps it in RateControlledClient at the call site,
+        # while the abort/close machinery (self.client, _active_request_abort)
+        # must hold the socket-owning client itself.
         client = self.agent._create_request_openai_client(reason=reason, api_kwargs=self.api_kwargs)
         with self.lock:
             self.client = client
@@ -2088,7 +2098,8 @@ def _chat_summary_attempt(agent, api_messages: list, api_request_id: str):
     summary_kwargs = _iteration_summary_chat_kwargs(agent, api_messages)
 
     def _attempt(retry_count: int) -> str:
-        summary_client = agent._ensure_primary_openai_client(reason="iteration_limit_summary_retry" if retry_count else "iteration_limit_summary")
+        _raw_summary_client = agent._ensure_primary_openai_client(reason="iteration_limit_summary_retry" if retry_count else "iteration_limit_summary")
+        summary_client = RateControlledClient(_raw_summary_client, bucket=get_global_bucket())
         response = _managed_summary_call(
             agent, api_request_id, summary_kwargs, lambda request: summary_client.chat.completions.create(**request), retry_count=retry_count)
         return _summary_text(agent, response)
@@ -2683,8 +2694,11 @@ class _StreamingCall(StreamingWaitMonitor):
         # Native Gemini rejects OpenAI's usage-streaming extension.
         if not is_native_gemini_base_url(self.agent.base_url):
             stream_kwargs["stream_options"] = {"include_usage": True}
-        request_client = self._attempt_request_client = self.clients.set_client(
-            self.agent._create_request_openai_client(reason="chat_completion_stream_request", api_kwargs=stream_kwargs))
+        _raw_client = self.agent._create_request_openai_client(reason="chat_completion_stream_request", api_kwargs=stream_kwargs)
+        # The registry tracks the raw socket-owning client (interrupt/close);
+        # the rate-control wrapper is only the call-site facade.
+        self._attempt_request_client = self.clients.set_client(_raw_client)
+        request_client = RateControlledClient(_raw_client, bucket=get_global_bucket())
         self.last_chunk_time["t"] = time.time()
         self.agent._touch_activity("waiting for provider response (streaming)")
         return request_client.chat.completions.create(**stream_kwargs)

@@ -107,6 +107,7 @@ def aux_probe_mode():
 
 
 from agent.credential_pool import load_pool
+from agent.rate_control import gate_api_call
 from agent.model_metadata import (
     MINIMUM_CONTEXT_LENGTH, get_model_context_length,
     strip_codex_context_variant_suffix as _strip_codex_ctx_variant,
@@ -5432,6 +5433,8 @@ def _get_cached_client(
         api_mode=api_mode, main_runtime=runtime, is_vision=is_vision, task=task,
     )
     if client is not None:
+        # Wrap with rate-controlled client before caching.
+        client = gate_api_call(client)
         with _client_cache_lock:
             if cache_key not in _client_cache:
                 # FIFO safety-belt eviction. Do NOT close evicted clients: another caller may be

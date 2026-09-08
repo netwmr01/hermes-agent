@@ -69,6 +69,21 @@ class TestDashboardSpawnExecutable:
         ):
             assert _web_server_gateway._dashboard_spawn_executable() == str(base_interp)
 
+    def test_dot_venv_preferred_over_bare_venv(self, tmp_path):
+        """When both envs exist next to the install, .venv (the uv/CI
+        canonical env) wins over the legacy bare venv."""
+        for rel in (".venv/bin/python", "venv/bin/python"):
+            candidate = tmp_path / rel
+            candidate.parent.mkdir(parents=True, exist_ok=True)
+            candidate.touch()
+        base_interp = tmp_path / "uv-base" / "python"
+        with (
+            patch.object(web_server, "PROJECT_ROOT", tmp_path),
+            patch.object(sys, "executable", str(base_interp)),
+        ):
+            chosen = _web_server_gateway._dashboard_spawn_executable()
+        assert chosen == str(tmp_path / ".venv" / "bin" / "python")
+
     def test_venv_symlink_to_base_is_still_preferred_unresolved(self, tmp_path):
         """The Linux-standard layout: venv/bin/python is a SYMLINK to the
         base interpreter. The chooser must return the UNRESOLVED venv path —

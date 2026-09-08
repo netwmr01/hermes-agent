@@ -306,6 +306,7 @@ export interface StatusBarSegments {
   bar: boolean
   bg: boolean
   cacheHit: boolean
+  calls: boolean
   compactCtx: boolean
   compressions: boolean
   duration: boolean
@@ -323,6 +324,7 @@ export function statusBarSegments(cols: number): StatusBarSegments {
     bar: w >= 72,
     duration: w >= 76,
     compressions: w >= 80,
+    calls: w >= 82,
     voice: w >= 84,
     bg: w >= 88,
     subagents: w >= 92,
@@ -577,8 +579,8 @@ export function StatusRule({
   // Whole-segment progressive disclosure for the tail: a segment renders only
   // if it fits in the space left after the pinned essentials, evaluated in
   // descending priority order — bar, duration, compressions, voice, session
-  // count, bg, cost. Lower-priority segments drop first and nothing truncates
-  // mid-segment, so status/model/context are never crushed.
+  // count, bg, …, calls, dev credits. Lower-priority segments drop first and
+  // nothing truncates mid-segment, so status/model/context are never crushed.
   const SEP = stringWidth(' │ ')
   let tailBudget = Math.max(0, leftWidth - essentialWidth)
 
@@ -594,6 +596,7 @@ export function StatusRule({
 
   const sessionCountText = liveSessionCount > 0 ? statusSessionCountLabel(liveSessionCount) : ''
   const compressions = typeof usage.compressions === 'number' ? usage.compressions : 0
+  const calls = typeof usage.calls === 'number' ? usage.calls : 0
 
   // Dev-only readout (HERMES_DEV_CREDITS). The server omits the key entirely unless the
   // flag is on, so this segment self-hides for normal users. micros→cents is allowed money
@@ -644,6 +647,11 @@ export function StatusRule({
     subagentCount === 1 ? '↩ resumes when subagent finishes' : `↩ resumes when ${subagentCount} subagents finish`
 
   const showResumeHint = !busy && subagentCount > 0 && fits(SEP + stringWidth(resumeHintText))
+  // Session API-call counter (``req N``) — always shown when it fits, even at 0,
+  // matching the classic CLI bar; field-gated as ``api_calls``. Budgeted second-to-last
+  // (above only the dev-gated credits) so it never starves the resume hint or the
+  // ⛓/bg counters that carry live-work signals.
+  const showCalls = segs.calls && ok('api_calls') && fits(SEP + stringWidth(`req ${calls}`))
   // Dev-gated readout (HERMES_DEV_CREDITS), lowest priority,
   // so it consumes tail budget LAST and drops first on a narrow terminal.
   const showDevCredits = !!devCreditsText && fits(SEP + stringWidth(devCreditsText))
@@ -752,6 +760,12 @@ export function StatusRule({
             <Text color={compressions >= 10 ? t.color.error : compressions >= 5 ? t.color.warn : t.color.muted}>
               cmp {compressions}
             </Text>
+          </Text>
+        ) : null}
+        {showCalls ? (
+          <Text color={t.color.muted} wrap="truncate-end">
+            {' │ '}
+            <Text color={t.color.muted}>req {calls}</Text>
           </Text>
         ) : null}
         {showCacheHit ? (

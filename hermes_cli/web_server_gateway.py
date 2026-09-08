@@ -310,7 +310,8 @@ def _dashboard_spawn_executable() -> str:
     from hermes_cli.web_server import PROJECT_ROOT
     exe = Path(sys.executable)
     try:
-        for rel in ("venv/bin/python", "venv/Scripts/python.exe"):
+        # .venv first (uv/CI canonical env); bare venv stays for stock layouts.
+        for rel in (".venv/bin/python", "venv/bin/python", ".venv/Scripts/python.exe", "venv/Scripts/python.exe"):
             candidate = PROJECT_ROOT / rel
             if candidate.is_file():
                 if os.path.normcase(os.path.normpath(str(candidate))) == (
